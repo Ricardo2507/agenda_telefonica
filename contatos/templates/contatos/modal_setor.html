@@ -1,0 +1,38 @@
+<div class="modal-header">
+    <h5 class="modal-title">{{ titulo }}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+</div>
+<form action="{{ action_url }}" method="post">
+    {% csrf_token %}
+    <div class="modal-body">
+        {% if form.errors %}
+            <div class="alert alert-danger">
+                <ul class="mb-0">
+                    {% for field, errors in form.errors.items %}
+                        {% for error in errors %}
+                            <li>{{ field|capfirst }}: {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        
+        <div class="mb-3">
+            <label class="form-label">Nome do Setor *</label>
+            {{ form.nome }}
+        </div>
+        
+        {% if form.descricao %}
+        <div class="mb-3">
+            <label class="form-label">Descrição</label>
+            {{ form.descricao }}
+        </div>
+        {% endif %}
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save"></i> Salvar Setor
+        </button>
+    </div>
+</form>

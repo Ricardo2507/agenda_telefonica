@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col">
+        <h2><i class="fas fa-address-book"></i> Agenda Telefônica</h2>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-success me-2" onclick="adicionarContato()">
+            <i class="fas fa-user-plus"></i> Adicionar Contato
+        </button>
+        <button class="btn btn-info" onclick="adicionarSetor()">
+            <i class="fas fa-building"></i> Adicionar Setor
+        </button>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <label class="form-label">Filtrar por Setor:</label>
+                <select id="filtro-setor" class="form-select">
+                    <option value="">Todos os setores</option>
+                    {% for setor in setores %}
+                        <option value="{{ setor.id }}">{{ setor.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-8">
+                <div class="alert alert-info mb-0">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>Dica:</strong> Clique nos cabeçalhos das colunas para ordenar. 
+                    Busque por nome, telefone, email, cargo ou setor.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table id="contatos-table" class="table table-striped table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th><i class="fas fa-user"></i> Nome</th>
+                    <th><i class="fas fa-phone"></i> Telefone</th>
+                    <th><i class="fas fa-envelope"></i> Email</th>
+                    <th><i class="fas fa-briefcase"></i> Cargo</th>
+                    <th><i class="fas fa-building"></i> Setor</th>
+                    <th class="no-sort"><i class="fas fa-cogs"></i> Ações</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var table;
+
+$(document).ready(function() {
+    console.log('Inicializando DataTables com ordenação...');
+    
+    // Inicializar DataTable com configuração de ordenação
+    table = $('#contatos-table').DataTable({
+        processing: true,
+        serverSide: true,
+        responsive: true,
+        
+        // Configuração AJAX
+        ajax: {
+            url: '/ajax/contatos/',
+            type: 'GET',
+            data: function(d) {
+                d.setor = $('#filtro-setor').val();
+                console.log('Dados enviados:', d);
+                
+                // Log da ordenação
+                if (d.order && d.order[0]) {
+                    console.log('Ordenação:', {
+                        coluna: d.order[0].column,
+                        direção: d.order[0].dir
+                    });
+                }
+            },
+            error: function(xhr, error, thrown) {
+                console.error('Erro DataTables:', error, thrown);
+                console.error('Response:', xhr.responseText);
+                alert('Erro ao carregar dados: ' + error);
+            }
+        },
+        
+        // Configuração das colunas
+        columns: [
+            { 
+                data: 'nome',
+                orderable: true,
+                render: function(data, type, row) {
+                    return '<strong>' + data + '</strong>';
+                }
+            },
+            { 
+                data: 'telefone',
+                orderable: true,
+                render: function(data, type, row) {
+                    return '<a href="tel:' + data + '" class="text-decoration-none">' +
+                           '<i class="fas fa-phone text-success"></i> ' + data + '</a>';
+                }
+            },
+            { 
+                data: 'email',
+                orderable: true,
+                render: function(data, type, row) {
+                    if (data && data !== '-') {
+                        return '<a href="mailto:' + data + '" class="text-decoration-none">' +
+                               '<i class="fas fa-envelope text-primary"></i> ' + data + '</a>';
+                    }
+                    return '<span class="text-muted">-</span>';
+                }
+            },
+            { 
+                data: 'cargo',
+                orderable: true,
+                render: function(data, type, row) {
+                    return data && data !== '-' ? data : '<span class="text-muted">-</span>';
+                }
+            },
+            { 
+                data: 'setor',
+                orderable: true,
+                render: function(data, type, row) {
+                    return '<span class="badge bg-secondary">' + data + '</span>';
+                }
+            },
+            { 
+                data: 'acoes', 
+                orderable: false,  // Coluna de ações não ordenável
+                searchable: false,
+                className: 'text-center'
+            }
+        ],
+        
+        // Configurações de ordenação
+        order: [[0, 'asc']], // Ordenar por nome inicialmente
+        orderMulti: false,   // Permitir ordenação por apenas uma coluna
+        
+        // Configurações de paginação
+        pageLength: 25,
+        lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+        
+        // Configurações de busca
+        searchDelay: 500,
+        
+        // Idioma
+        language: {
+            processing: "Processando...",
+            search: "Buscar:",
+            lengthMenu: "Mostrar _MENU_ registros por página",
+            info: "Mostrando _START_ a _END_ de _TOTAL_ registros",
+            infoEmpty: "Mostrando 0 a 0 de 0 registros",
+            infoFiltered: "(filtrado de _MAX_ registros no total)",
+            paginate: {
+                first: "Primeiro",
+                last: "Último",
+                next: "Próximo",
+                previous: "Anterior"
+            },
+            emptyTable: "Nenhum dado disponível na tabela",
+            zeroRecords: "Nenhum registro encontrado",
+            aria: {
+                sortAscending: ": ativar para classificar a coluna em ordem crescente",
+                sortDescending: ": ativar para classificar a coluna em ordem decrescente"
+            }
+        },
+        
+        // Callback após desenhar a tabela
+        drawCallback: function(settings) {
+            console.log('Tabela redesenhada');
+            
+            // Mostrar indicador de ordenação atual
+            var order = this.api().order();
+            if (order && order[0]) {
+                var columnIndex = order[0][0];
+                var direction = order[0][1];
+                var columnName = ['Nome', 'Telefone', 'Email', 'Cargo', 'Setor'][columnIndex];
+                console.log('Ordenado por:', columnName, direction === 'asc' ? '↑' : '↓');
+            }
+        }
+    });
+
+    // Filtro por setor
+    $('#filtro-setor').on('change', function() {
+        console.log('Filtro alterado para:', $(this).val());
+        table.ajax.reload();
+    });
+
+    // Event listener para cliques nos cabeçalhos (debug)
+    $('#contatos-table thead th').on('click', function() {
+        var columnIndex = $(this).index();
+        console.log('Clicou na coluna:', columnIndex);
+    });
+
+    // Submissão de formulários
+    $(document).on('submit', '#modal form', function(e) {
+        e.preventDefault();
+        
+        var form = $(this);
+        var formData = form.serialize();
+        var url = form.attr('action');
+        
+        $.ajax({
+            url: url,
+            type: 'POST',
+            data: formData,
+            success: function(response) {
+                if (response.success) {
+                    $('#modal').modal('hide');
+                    
+                    if (url.includes('/setor/')) {
+                        location.reload(); // Recarregar para atualizar dropdown
+                    } else {
+                        table.ajax.reload(); // Recarregar apenas tabela
+                    }
+                    
+                    showNotification(response.message, 'success');
+                } else {
+                    showNotification('Erro: ' + JSON.stringify(response.errors), 'danger');
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Erro ao salvar:', xhr.responseText);
+                showNotification('Erro ao salvar: ' + error, 'danger');
+            }
+        });
+    });
+});
+
+function adicionarContato() {
+    carregarModal('/adicionar/');
+}
+
+function editarContato(id) {
+    carregarModal('/editar/' + id + '/');
+}
+
+function excluirContato(id, nome) {
+    if (confirm('Tem certeza que deseja excluir o contato "' + nome + '"?')) {
+        $.ajax({
+            url: '/excluir/' + id + '/',
+            type: 'POST',
+            success: function(response) {
+                if (response.success) {
+                    table.ajax.reload();
+                    showNotification(response.message, 'success');
+                } else {
+                    showNotification(response.message, 'danger');
+                }
+            },
+            error: function(xhr, status, error) {
+                showNotification('Erro ao excluir: ' + error, 'danger');
+            }
+        });
+    }
+}
+
+function adicionarSetor() {
+    carregarModal('/setor/adicionar/');
+}
+
+function carregarModal(url) {
+    console.log('Carregando modal:', url);
+    
+    $.get(url)
+        .done(function(data) {
+            $('#modal-content').html(data);
+            $('#modal').modal('show');
+        })
+        .fail(function(xhr, status, error) {
+            console.error('Erro ao carregar modal:', xhr.responseText);
+            showNotification('Erro ao carregar formulário: ' + error, 'danger');
+        });
+}
+
+function showNotification(message, type) {
+    const alertDiv = `
+        <div class="alert alert-${type} alert-dismissible fade show position-fixed" 
+             style="top: 20px; right: 20px; z-index: 9999; min-width: 300px;">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    $('body').append(alertDiv);
+    
+    setTimeout(function() {
+        $('.alert').alert('close');
+    }, 4000);
+}
+</script>
+
+<style>
+/* CSS Simplificado - Cabeçalhos sempre visíveis */
+#contatos-table thead th {
+    cursor: pointer;
+    user-select: none;
+    background-color: #343a40 !important;
+    color: #ffffff !important;
+}
+
+#contatos-table thead th.no-sort {
+    cursor: default;
+}
+
+/* Hover - fundo ligeiramente mais claro, texto continua branco */
+#contatos-table thead th:hover:not(.no-sort) {
+    background-color: #495057 !important;
+    color: #ffffff !important;
+}
+
+/* Coluna sendo ordenada - fundo diferenciado */
+#contatos-table thead th.sorting_asc,
+#contatos-table thead th.sorting_desc {
+    background-color: #495057 !important;
+    color: #ffffff !important;
+}
+
+/* Garantir que ícones também sejam brancos */
+#contatos-table thead th i {
+    color: #ffffff !important;
+}
+
+/* Setas de ordenação visíveis */
+table.dataTable thead .sorting:after,
+table.dataTable thead .sorting_asc:after,
+table.dataTable thead .sorting_desc:after {
+    color: #ffffff !important;
+    opacity: 0.8;
+}
+</style>
+{% endblock %}
